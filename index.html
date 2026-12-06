@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programmer Generator Sandi / Kode Unik Acak</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#22d3ee;--ok:#4ade80}
+*{box-sizing:border-box}
+body{margin:0;font-family:Consolas,"Courier New",monospace;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;justify-content:center;padding:24px 14px}
+.wrap{width:100%;max-width:640px}
+h1{font-size:1.35rem;margin:0 0 4px;color:var(--acc)}
+h1::before{content:"> ";color:var(--ok)}
+.sub{color:var(--mut);font-size:.85rem;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:8px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--acc);color:#0f172a;border-color:var(--acc);font-weight:bold}
+.out{display:flex;gap:8px}
+.out input{flex:1;min-width:0;padding:12px;font:inherit;font-size:1.05rem;background:#0b1220;color:var(--ok);border:1px solid var(--line);border-radius:8px}
+button.btn{padding:10px 16px;border:0;border-radius:8px;background:var(--acc);color:#0f172a;font:inherit;font-weight:bold;cursor:pointer}
+button.btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button.btn:active{transform:scale(.97)}
+.bar{height:8px;background:#0b1220;border-radius:6px;margin:12px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:.3s}
+.row{display:flex;justify-content:space-between;align-items:center;margin:12px 0;gap:10px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+label{font-size:.9rem;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=number],input[type=text]{padding:8px;font:inherit;background:#0b1220;color:var(--txt);border:1px solid var(--line);border-radius:8px;width:100%}
+.hide{display:none}
+ul{list-style:none;padding:0;margin:8px 0 0}
+li{display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px dashed var(--line);font-size:.9rem;word-break:break-all}
+li button{background:none;border:0;color:var(--acc);cursor:pointer;font:inherit}
+.msg{color:var(--ok);font-size:.8rem;height:1em;margin-top:6px}
+footer{text-align:center;color:var(--mut);font-size:.75rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Programmer Generator Sandi / Kode Unik Acak</h1>
+  <div class="sub">Dibuat dengan HTML + CSS + JavaScript. Bisa dipakai offline.</div>
+
+  <div class="tabs">
+    <button id="tabPass" class="on">Sandi Acak</button>
+    <button id="tabCode">Kode Unik</button>
+  </div>
+
+  <div class="card">
+    <div class="out">
+      <input id="result" readonly placeholder="Klik GENERATE">
+      <button class="btn alt" id="copyBtn">Salin</button>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="sub" id="strength" style="margin:0">Kekuatan: -</div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="passOpts">
+    <div class="row"><span>Panjang sandi: <b id="lenVal">16</b></span></div>
+    <input type="range" id="len" min="4" max="64" value="16">
+    <div class="opts">
+      <label><input type="checkbox" id="upper" checked> Huruf BESAR (A-Z)</label>
+      <label><input type="checkbox" id="lower" checked> Huruf kecil (a-z)</label>
+      <label><input type="checkbox" id="num" checked> Angka (0-9)</label>
+      <label><input type="checkbox" id="sym" checked> Simbol (!@#$)</label>
+      <label><input type="checkbox" id="amb"> Hindari mirip (0 O l 1 I)</label>
+    </div>
+  </div>
+
+  <div class="card hide" id="codeOpts">
+    <div class="row"><span>Awalan (prefix)</span><input type="text" id="prefix" value="KODE" maxlength="8" style="width:50%"></div>
+    <div class="row"><span>Jumlah blok</span><input type="number" id="blocks" min="1" max="8" value="3" style="width:50%"></div>
+    <div class="row"><span>Panjang tiap blok</span><input type="number" id="blen" min="2" max="8" value="4" style="width:50%"></div>
+    <div class="sub" style="margin:0">Contoh hasil: KODE-A7K2-9QXM-4TZP</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn" id="genBtn" style="flex:1">GENERATE</button>
+      <button class="btn alt" id="clearBtn">Hapus riwayat</button>
+    </div>
+    <b style="font-size:.9rem">Riwayat (hanya di layar, tidak disimpan):</b>
+    <ul id="history"></ul>
+  </div>
+  <footer>Memakai crypto.getRandomValues() &middot; semua proses terjadi di perangkatmu</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let mode = "pass";
+
+// Angka acak aman (tanpa modulo bias)
+function randInt(max){
+  const lim = Math.floor(0x100000000 / max) * max;
+  const a = new Uint32Array(1);
+  do { crypto.getRandomValues(a); } while (a[0] >= lim);
+  return a[0] % max;
+}
+function pick(str){ return str[randInt(str.length)]; }
+
+function makePassword(){
+  let sets = [];
+  if ($("upper").checked) sets.push("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+  if ($("lower").checked) sets.push("abcdefghijklmnopqrstuvwxyz");
+  if ($("num").checked)   sets.push("0123456789");
+  if ($("sym").checked)   sets.push("!@#$%^&*()-_=+[]{};:,.?");
+  if ($("amb").checked)   sets = sets.map(s => s.replace(/[0OlI1]/g, ""));
+  if (!sets.length) return null;
+  const len = Math.max(+$("len").value, sets.length);
+  const all = sets.join("");
+  let chars = sets.map(pick);               // pastikan tiap jenis ada
+  while (chars.length < len) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) { // acak urutan
+    const j = randInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return {text: chars.join(""), pool: all.length, len};
+}
+
+function makeCode(){
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // tanpa karakter mirip
+  const n = Math.min(8, Math.max(1, +$("blocks").value || 3));
+  const l = Math.min(8, Math.max(2, +$("blen").value || 4));
+  const parts = [];
+  for (let i = 0; i < n; i++){
+    let b = ""; for (let k = 0; k < l; k++) b += pick(abc);
+    parts.push(b);
+  }
+  const pre = $("prefix").value.trim().toUpperCase();
+  return {text: (pre ? pre + "-" : "") + parts.join("-"), pool: abc.length, len: n * l};
+}
+
+function showStrength(pool, len){
+  const bits = Math.round(len * Math.log2(pool));
+  let label = "Lemah", color = "#f87171", w = 20;
+  if (bits >= 128) { label = "Sangat kuat"; color = "#4ade80"; w = 100; }
+  else if (bits >= 80) { label = "Kuat"; color = "#a3e635"; w = 75; }
+  else if (bits >= 50) { label = "Sedang"; color = "#facc15"; w = 50; }
+  $("barFill").style.width = w + "%";
+  $("barFill").style.background = color;
+  $("strength").textContent = "Kekuatan: " + label + " (~" + bits + " bit)";
+}
+
+function addHistory(t){
+  const li = document.createElement("li");
+  const s = document.createElement("span"); s.textContent = t;
+  const b = document.createElement("button"); b.textContent = "salin";
+  b.onclick = () => copy(t);
+  li.append(s, b);
+  $("history").prepend(li);
+  while ($("history").children.length > 10) $("history").lastChild.remove();
+}
+
+function generate(){
+  const r = mode === "pass" ? makePassword() : makeCode();
+  if (!r) { $("msg").textContent = "Pilih minimal satu jenis karakter!"; return; }
+  $("result").value = r.text;
+  $("msg").textContent = "";
+  showStrength(r.pool, r.len);
+  addHistory(r.text);
+}
+
+function copy(t){
+  const done = () => { $("msg").textContent = "Tersalin ke clipboard!"; };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(t).then(done);
+  } else { // cadangan untuk http://IP-lokal & file://
+    const ta = document.createElement("textarea");
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove(); done();
+  }
+}
+
+function setMode(m){
+  mode = m;
+  $("tabPass").classList.toggle("on", m === "pass");
+  $("tabCode").classList.toggle("on", m === "code");
+  $("passOpts").classList.toggle("hide", m !== "pass");
+  $("codeOpts").classList.toggle("hide", m !== "code");
+  generate();
+}
+
+$("len").oninput = () => { $("lenVal").textContent = $("len").value; };
+$("tabPass").onclick = () => setMode("pass");
+$("tabCode").onclick = () => setMode("code");
+$("genBtn").onclick = generate;
+$("copyBtn").onclick = () => { if ($("result").value) copy($("result").value); };
+$("clearBtn").onclick = () => { $("history").innerHTML = ""; };
+generate();
+</script>
+</body>
+</html>
